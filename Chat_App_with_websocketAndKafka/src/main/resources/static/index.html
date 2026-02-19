@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Kafka WebSocket Chat</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <!-- Simple modern styling -->
+    <style>
+        body {
+          margin: 0;
+          font-family: Arial, sans-serif;
+          background: #f3f4f6;
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          height: 100vh;
+        }
+        .chat-container {
+          width: 100%;
+          max-width: 600px;
+          height: 80vh;
+          background: #ffffff;
+          border-radius: 10px;
+          box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+          display: flex;
+          flex-direction: column;
+        }
+        .chat-header {
+          padding: 16px;
+          border-bottom: 1px solid #e5e7eb;
+          font-size: 20px;
+          font-weight: bold;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+        }
+        .status {
+          font-size: 12px;
+        }
+        .connected { color: green; }
+        .disconnected { color: red; }
+
+        .messages {
+          flex: 1;
+          padding: 16px;
+          overflow-y: auto;
+          background: #f9fafb;
+        }
+        .message {
+          margin-bottom: 10px;
+          padding: 8px 12px;
+          background: #e5e7eb;
+          border-radius: 6px;
+        }
+        .message span {
+          font-weight: bold;
+        }
+
+        .chat-input {
+          display: flex;
+          gap: 8px;
+          padding: 12px;
+          border-top: 1px solid #e5e7eb;
+        }
+        .chat-input input {
+          padding: 8px;
+          border-radius: 6px;
+          border: 1px solid #d1d5db;
+          font-size: 14px;
+        }
+        .chat-input input[name="name"] {
+          width: 25%;
+        }
+        .chat-input input[name="message"] {
+          flex: 1;
+        }
+        .chat-input button {
+          padding: 8px 16px;
+          border: none;
+          border-radius: 6px;
+          background: #2563eb;
+          color: white;
+          font-size: 14px;
+          cursor: pointer;
+        }
+        .chat-input button:hover {
+          background: #1d4ed8;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="chat-container">
+    <div class="chat-header">
+        <div>Kafka WebSocket Chat</div>
+        <div id="status" class="status disconnected">Disconnected</div>
+    </div>
+
+    <div id="messages" class="messages"></div>
+
+    <div class="chat-input">
+        <input type="text" id="name" name="name" placeholder="Your name" />
+        <input type="text" id="message" name="message" placeholder="Type a message..." />
+        <button onclick="sendMessage()">Send</button>
+    </div>
+</div>
+
+<!-- ✅ Correct Libraries -->
+<script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+
+<script>
+    let stompClient = null;
+
+    function connect() {
+      const socket = new SockJS("http://localhost:8080/ws");
+      stompClient = Stomp.over(socket);
+      stompClient.debug = null; // disable logs
+
+      stompClient.connect({}, function () {
+        document.getElementById("status").innerText = "Connected";
+        document.getElementById("status").className = "status connected";
+
+        stompClient.subscribe("/topic/chat", function (message) {
+          const msg = JSON.parse(message.body);
+          showMessage(msg);
+        });
+      }, function () {
+        document.getElementById("status").innerText = "Disconnected";
+        document.getElementById("status").className = "status disconnected";
+      });
+    }
+
+    function sendMessage() {
+      const name = document.getElementById("name").value;
+      const content = document.getElementById("message").value;
+
+      if (!name || !content) {
+        alert("Enter name and message");
+        return;
+      }
+
+      const chatMessage = {
+        from: name,
+        content: content
+      };
+
+      stompClient.send("/app/chat.send", {}, JSON.stringify(chatMessage));
+      document.getElementById("message").value = "";
+    }
+
+    function showMessage(msg) {
+      const messagesDiv = document.getElementById("messages");
+      const div = document.createElement("div");
+      div.className = "message";
+      div.innerHTML = "<span>" + msg.from + ":</span> " + msg.content;
+      messagesDiv.appendChild(div);
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    // Auto connect on load
+    connect();
+</script>
+
+</body>
+</html>
